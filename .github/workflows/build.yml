@@ -50,8 +50,8 @@ jobs:
         id: test-config
         if: steps.config.outcome == 'success'
         env:
-          POOL: ${{ fromJSON(steps.config.outputs.values)['identity-pool-id'] }}
-          TRACKER: ${{ fromJSON(steps.config.outputs.values)['tracker-name'] }}
+          POOL: ${{ fromJSON(steps.config.outputs.values || '{}')['identity-pool-id'] }}
+          TRACKER: ${{ fromJSON(steps.config.outputs.values || '{}')['tracker-name'] }}
         run: |
           plutil -replace identityPoolID -string "$POOL" "$TEST_CONFIG"
           plutil -replace trackerName -string "$TRACKER" "$TEST_CONFIG"
