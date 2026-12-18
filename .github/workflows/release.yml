@@ -20,6 +20,9 @@ jobs:
     runs-on: macos-latest
     permissions:
       contents: write
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+      current-version: ${{ steps.check.outputs.current-version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,3 +80,29 @@ jobs:
           allowUpdates: true
           draft: false
           prerelease: false
+
+  # Post-release check: e2e tests against the tag this run created, used as a
+  # Swift package the way an app does. Runs only when this run released a new
+  # version (`published` is false when the tag did not exist before this run).
+  # A GitHub release created with GITHUB_TOKEN doesn't trigger `on: release`
+  # workflows, so this runs here instead.
+  post-release:
+    needs: release
+    if: needs.release.outputs.published == 'false'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/e2e-tests.yml
+    with:
+      version: ${{ needs.release.outputs.current-version }}
+
+  post-release-report:
+    needs: [release, post-release]
+    if: always() && needs.release.outputs.published == 'false'
+    permissions:
+      issues: write
+    uses: aws-geospatial/github-workflows-for-amazon-location/.github/workflows/e2e-failure-issue.yml@main
+    with:
+      result: ${{ needs.post-release.result }}
+      package: "AmazonLocationiOSTrackingSDK ${{ needs.release.outputs.current-version }}"
+      title: E2E tests failing against the released tracking SDK
