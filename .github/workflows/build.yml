@@ -25,35 +25,34 @@ jobs:
       - name: Create TestConfig.plist from template
         run: cp Tests/AWSTrackingSDKiOSTests/TestConfigTemplate.plist "$TEST_CONFIG"
 
-      # Fork PRs get no OIDC token, so they skip integration tests.
-      - name: Configure AWS credentials for integration tests
-        id: aws-creds
+      # Only runs on main get the test configuration: the test role trusts
+      # only workflow runs on main, so pull requests (including fork PRs, which
+      # get no OIDC token) run the mock tests only.
+      - name: Read test configuration
+        id: config
         if: >-
           vars.TEST_AWS_ACCOUNT_ID != '' &&
-          (github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+          github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main'
+        # Pinned to a commit SHA, unlike the other actions in this repo, because
+        # this step runs with the test role's credentials. A branch or tag
+        # reference would run any later change to the shared repo in this job
+        # without review here. To take an update, bump the SHA in a PR.
+        uses: aws-geospatial/github-workflows-for-amazon-location/.github/actions/test-credentials@66f29aced6c94a7d5e6f8f7748c69ba8fd47d5e9
         with:
-          role-to-assume: arn:aws:iam::${{ vars.TEST_AWS_ACCOUNT_ID }}:role/ios-tracking-sdk-ci-github
-          aws-region: us-east-1
-          role-duration-seconds: 900
-          # Keep the credentials out of the job environment, so the build and
-          # test steps (and their Swift package dependencies) never see them.
-          output-env-credentials: false
-          output-credentials: true
+          account-id: ${{ vars.TEST_AWS_ACCOUNT_ID }}
+          role-name: ios-tracking-sdk-ci-github
+          parameters: |
+            /geospatial-sdk-tests/shared/identity-pool-id
+            /geospatial-sdk-tests/ios-tracking/tracker-name
 
-      - name: Fill TestConfig.plist from SSM
+      - name: Fill TestConfig.plist
         id: test-config
-        if: steps.aws-creds.outcome == 'success'
+        if: steps.config.outcome == 'success'
         env:
-          AWS_REGION: us-east-1
-          AWS_ACCESS_KEY_ID: ${{ steps.aws-creds.outputs.aws-access-key-id }}
-          AWS_SECRET_ACCESS_KEY: ${{ steps.aws-creds.outputs.aws-secret-access-key }}
-          AWS_SESSION_TOKEN: ${{ steps.aws-creds.outputs.aws-session-token }}
+          POOL: ${{ fromJSON(steps.config.outputs.values || '{}')['identity-pool-id'] }}
+          TRACKER: ${{ fromJSON(steps.config.outputs.values || '{}')['tracker-name'] }}
         run: |
-          get() { aws ssm get-parameter --name "/geospatial-sdk-tests/$1" --query Parameter.Value --output text; }
-          POOL=$(get shared/identity-pool-id)
-          TRACKER=$(get ios-tracking/tracker-name)
           plutil -replace identityPoolID -string "$POOL" "$TEST_CONFIG"
           plutil -replace trackerName -string "$TRACKER" "$TEST_CONFIG"
           plutil -replace region -string "${POOL%%:*}" "$TEST_CONFIG"

@@ -27,3 +27,7 @@ DerivedData
 # Idea
 #
 .idea
+
+# e2e consumer package
+e2e/Package.resolved
+e2e/.build-dd
