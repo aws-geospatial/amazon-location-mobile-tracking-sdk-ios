@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/aws-geospatial/amazon-location-mobile-auth-sdk-ios",
       "state" : {
-        "revision" : "d2709f5f946ad631287bba39bc5665bd306b7e2b",
-        "version" : "1.2.0"
+        "revision" : "ac0b3dc8f7b06c1df3df6308dd585ee0de6e4ab8",
+        "version" : "1.2.1"
       }
     },
     {
