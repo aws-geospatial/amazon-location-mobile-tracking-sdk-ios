@@ -1,3 +1,9 @@
+# 1.1.1
+
+### ✨ Features and improvements
+
+- Updated `amazon-location-mobile-auth-sdk-ios` dependency to `1.2.1`
+
 # 1.1.0
 
 ### ✨ Features and improvements
